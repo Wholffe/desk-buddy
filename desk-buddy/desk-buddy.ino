@@ -458,7 +458,7 @@ void loop() {
   else if (t - lastContact > 70) wasPressed = false;   // debounce
 
   if (infoPending && t >= startledUntil) { infoPending = false; show(inbox.empty() ? INFO : MESSAGE); }
-  if (state.view != MESSAGE && state.view != standbyView() && !hurt && t >= startledUntil && t >= happyUntil && t - viewSince > INFO_MS) show(standbyView());
+  if (state.view != MESSAGE && state.view != standbyView() && !hurt && t >= startledUntil && t >= happyUntil && millis() - viewSince > INFO_MS) show(standbyView());   // not t: viewSince may be newer than t
 
   state.unread = hurt ? 0 : inbox.size();
   state.message = inbox.empty() ? "" : inbox[0];
