@@ -1,0 +1,9 @@
+build/
+*.bin
+*.elf
+*.map
+.dev/
+.vscode/
+.idea/
+*.swp
+.DS_Store

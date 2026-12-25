@@ -1,0 +1,52 @@
+DESK BUDDY AUFSPIELEN
+
+1. Arduino IDE installieren (arduino.cc). Den Ordner "desk-buddy" entpacken und
+   desk-buddy.ino oeffnen. Die Dateien muessen zusammen in diesem Ordner bleiben.
+2. Boardverwalter: "esp32" von Espressif Systems installieren.
+3. Bibliotheksverwalter: LovyanGFX, WiFiManager (von tzapu), ArduinoJson (Version 7).
+4. Menue Werkzeuge:
+     Board:             ESP32 Dev Module
+     Partition Scheme:  Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS)
+     Port:              der, der beim Einstecken neu auftaucht
+   Kein Port da? Anderes USB-Kabel nehmen (es muss Daten koennen) oder den
+   CH340-Treiber installieren.
+5. Hochladen. Bleibt es bei "Connecting..." haengen: BOOT-Taste auf der Rueckseite
+   gedrueckt halten, bis es losgeht.
+
+WLAN EINRICHTEN (einmal, auch bei deinem Kumpel)
+   Das Geraet sucht selbst und schlaegt das staerkste WLAN vor. "Ja" antippen,
+   Passwort auf dem Display tippen, "Verbinden". Mit dem Fingernagel oder einem
+   Stift trifft man die Tasten am besten. Es geht nur WLAN mit 2,4 GHz.
+   Lieber am Handy: Knopf antippen, QR-Code scannen, dort WLAN auswaehlen.
+
+EINSTELLUNGEN
+   Gesicht antippen, dann auf der Uhr das kleine Zahnrad oben rechts antippen.
+   QR-Code mit dem Handy scannen. Dort gibt es: WLAN, Standby (Gesicht oder Uhr),
+   Dark Mode fuer die Uhr, Helligkeit, Nachtruhe und Bild drehen.
+   Nach dem Speichern startet das Geraet neu.
+   Zahnrad nicht erreichbar: beim Einstecken den Finger auf dem Display lassen.
+
+NACHRICHTEN SCHICKEN
+   Jedes Geraet denkt sich beim ersten Start einen eigenen geheimen Kanalnamen aus.
+   Er steht am Handy unter Einstellungen ganz unten ("ntfy-Kanal"). Kopieren, in der
+   App "ntfy" als Thema abonnieren, dort Nachrichten senden.
+   Den Namen nur Leuten geben, die auch schreiben duerfen. Nichts Privates schicken.
+
+UPDATES UEBER GITHUB
+   Einmal: Oeffentliches Projekt auf GitHub anlegen und in desk-buddy.ino bei
+   GITHUB_REPO eintragen, zum Beispiel "maxmuster/desk-buddy". Das muss passieren,
+   bevor du das Geraet verschenkst. Zwei-Faktor-Anmeldung bei GitHub einschalten.
+   Neue Version:
+     1. VERSION in desk-buddy.ino erhoehen, zum Beispiel auf "1.1.0".
+     2. Sketch > Kompilierte Binaerdatei exportieren.
+     3. Auf GitHub ein Release mit dem Tag v1.1.0 anlegen und daraus die Datei
+        desk-buddy.ino.bin anhaengen (nicht die mit "bootloader", "partitions"
+        oder "merged" im Namen).
+     4. Am Geraet: Zahnrad, Code scannen, "Nach Update suchen".
+   Einstellungen und WLAN bleiben erhalten. Laeuft die neue Version nicht, startet
+   beim naechsten Neustart wieder die alte.
+
+WENN ETWAS NICHT PASST
+   Bild steht auf dem Kopf:      in den Einstellungen "Bild auf den Kopf stellen".
+   Falscher Ort:                 kommt von der Internetadresse. Das ist oft nur die
+                                 naechste groessere Stadt.

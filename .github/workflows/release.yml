@@ -1,0 +1,53 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FQBN: esp32:esp32:esp32:PartitionScheme=min_spiffs
+  MAX_SIZE: 1966080
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: ESP32-Core und Bibliotheken installieren
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.3.13 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install LovyanGFX WiFiManager "ArduinoJson@7"
+
+      - name: Tag passt zu VERSION
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          v=$(sed -nE 's/^#define VERSION "([^"]+)".*/\1/p' desk-buddy/desk-buddy.ino)
+          test "v$v" = "${GITHUB_REF_NAME}" || { echo "Tag ${GITHUB_REF_NAME} passt nicht zu VERSION $v"; exit 1; }
+
+      - name: Bauen
+        run: arduino-cli compile --fqbn "$FQBN" --output-dir build desk-buddy
+
+      - name: Groesse pruefen
+        run: |
+          s=$(stat -c %s build/desk-buddy.ino.bin)
+          echo "Firmware: $s Byte (max $MAX_SIZE)"
+          test "$s" -lt "$MAX_SIZE"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desk-buddy-firmware
+          path: build/desk-buddy.ino.bin
+
+      - name: Release anlegen
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/desk-buddy.ino.bin --title "$GITHUB_REF_NAME" --generate-notes
