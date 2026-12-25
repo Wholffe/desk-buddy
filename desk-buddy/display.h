@@ -19,6 +19,7 @@ struct State {
   std::string weatherText, time = "--:--", date, city, message;
   bool dark = true;           // clock light on dark or dark on light
   int unread = 0;             // unread messages
+  bool offline = false;       // no WiFi: show a crossed-out WiFi icon
 };
 
 constexpr int SCREEN_W = 320, SCREEN_H = 240, STRIP_H = 40;
@@ -147,6 +148,15 @@ class Renderer {
     g.fillCircle(GEAR_X, GEAR_Y - off, 2, p.bg);
   }
 
+  // Small WiFi icon (dot + two arcs) with a red slash, centered around X/Y
+  void wifiOff(lgfx::LGFX_Sprite& g, int X, int Y, int off, uint32_t c) {
+    int by = Y + 7 - off;   // bottom point the arcs grow from
+    g.fillCircle(X, by, 2, c);
+    g.fillArc(X, by, 6, 8, 225, 315, c);
+    g.fillArc(X, by, 11, 13, 225, 315, c);
+    g.drawWideLine(X - 10, Y - 7 - off, X + 10, Y + 9 - off, 1.6f, 0xE05A47u);
+  }
+
   void eyes(lgfx::LGFX_Sprite& g, const State& s, uint32_t t, int off) {
     Mood k = s.mood;
     if (k == M_RAIN || k == M_FROST)
@@ -195,11 +205,12 @@ class Renderer {
     const Palette& p = s.dark ? PALETTE_DARK : PALETTE_LIGHT;
     gear(g, off, p);
     if (s.unread) envelope(g, s.unread, 24, 3 - off, p);
+    if (s.offline) wifiOff(g, 270, 18, off, p.gray);   // left of the gear
     drawText(g, s.time.c_str(), 160, 92 - off, &FontClock, p.text, textdatum_t::baseline_center);
     drawText(g, s.date.c_str(), 160, 126 - off, &FontSmall, p.accent, textdatum_t::baseline_center);
     g.fillRect(24, 146 - off, 272, 2, p.line);
     if (s.weather == W_UNKNOWN) {
-      drawText(g, "Wetter wird geladen ...", 160, 200 - off, &FontSmall, p.gray, textdatum_t::baseline_center);
+      drawText(g, s.offline ? "Keine Internetverbindung" : "Wetterdaten werden geladen ...", 160, 200 - off, &FontSmall, p.gray, textdatum_t::baseline_center);
       return;
     }
     weatherIcon(g, s, 62, 192 - off, t, p);
@@ -251,7 +262,7 @@ class Renderer {
     wrap(g, s.message);
     int n = lines.size(), y = 122 - n * lineH / 2 + lineH * 3 / 4;
     for (int i = 0; i < n; i++) drawText(g, lines[i].c_str(), 160, y + i * lineH - off, lineFont, 0x22262A, textdatum_t::baseline_center);
-    drawText(g, s.unread > 1 ? "Tippen für die nächste" : "Tippen zum Schließen", 160, 222 - off, &FontSmall, C_GRAY, textdatum_t::baseline_center);
+    drawText(g, s.unread > 1 ? "Tippen für nächste Nachricht" : "Tippen zum Schließen", 160, 222 - off, &FontSmall, C_GRAY, textdatum_t::baseline_center);
   }
 
  public:

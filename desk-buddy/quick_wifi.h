@@ -22,18 +22,22 @@ inline std::string fitText(lgfx::LovyanGFX& g, std::string s, int width, bool sh
 }
 
 // ---------- Page 1: "Is this your WiFi?" ----------
-enum Choice { NONE, YES, OTHER, PHONE };
+enum Choice { NONE, YES, OTHER, PHONE, SKIP };
 inline void drawSuggestion(lgfx::LovyanGFX& g, const std::string& ssid) {
-  g.fillScreen(lgfx::rgb888_t(C_BG)); g.setTextDatum(textdatum_t::baseline_center);
+  g.fillScreen(lgfx::rgb888_t(C_BG));
+  g.setTextDatum(textdatum_t::baseline_right); g.setFont(&FontSmall); g.setTextColor(lgfx::rgb888_t(C_GRAY));
+  g.drawString("Überspringen", 312, 16);   // top right, touch area see suggestionChoice()
+  g.setTextDatum(textdatum_t::baseline_center);
   g.setFont(&FontSmall); g.setTextColor(lgfx::rgb888_t(C_GOLD));
-  g.drawString(ssid.empty() ? "Kein WLAN gefunden" : "Ist das dein WLAN?", 160, 34);
+  g.drawString(ssid.empty() ? "WLAN-Einrichtung" : "Mit diesem WLAN verbinden?", 160, 34);
   g.setFont(&FontMedium); g.setTextColor(lgfx::rgb888_t(C_LIGHT));
-  g.drawString(fitText(g, ssid.empty() ? "Ist der Router an?" : ssid, 296).c_str(), 160, 72);
-  if (!ssid.empty()) button(g, 20, 96, 280, 44, "Ja, Passwort eingeben", C_GOLD, 0x16171A);
-  button(g, 20, 146, 280, 40, ssid.empty() ? "Neu suchen" : "Anderes WLAN zeigen", KEY_ALT, C_LIGHT);
-  button(g, 20, 192, 280, 40, "Mit dem Handy einrichten", KEY, C_LIGHT);
+  g.drawString(fitText(g, ssid.empty() ? "Kein Netzwerk gefunden" : ssid, 296).c_str(), 160, 72);
+  if (!ssid.empty()) button(g, 20, 96, 280, 44, "Passwort eingeben", C_GOLD, 0x16171A);
+  button(g, 20, 146, 280, 40, ssid.empty() ? "Erneut suchen" : "Anderes Netzwerk", KEY_ALT, C_LIGHT);
+  button(g, 20, 192, 280, 40, "Über Smartphone einrichten", KEY, C_LIGHT);
 }
-inline Choice suggestionChoice(int, int y, bool found) {
+inline Choice suggestionChoice(int x, int y, bool found) {
+  if (y < 26 && x >= 200) return SKIP;
   if (y >= 190) return PHONE;
   if (y >= 143) return OTHER;
   return y >= 92 && found ? YES : NONE;
@@ -117,6 +121,6 @@ inline void drawPhoneHint(lgfx::LovyanGFX& g, const char* hotspot, const char* p
   const int y[] = {70, 94, 114, 138, 158, 184};
   for (int i = 0; i < 6; i++) { g.setTextColor(lgfx::rgb888_t(i == 2 || i == 4 ? C_GOLD : C_LIGHT)); g.drawString(lines[i], 158, y[i]); }
   g.setTextDatum(textdatum_t::baseline_center); g.setTextColor(lgfx::rgb888_t(C_GRAY));
-  if (cancelable) g.drawString("Abbrechen: aufs Display tippen", 160, 222);
+  if (cancelable) g.drawString("Tippen zum Abbrechen", 160, 222);
 }
 }  // namespace quickwifi

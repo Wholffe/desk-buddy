@@ -14,22 +14,33 @@ DESK BUDDY AUFSPIELEN
    gedrueckt halten, bis es losgeht.
 
 WLAN EINRICHTEN (einmal, auch bei deinem Kumpel)
-   Das Geraet sucht selbst und schlaegt das staerkste WLAN vor. "Ja" antippen,
+   Das Geraet sucht selbst und schlaegt das staerkste WLAN vor. "Passwort eingeben" antippen,
    Passwort auf dem Display tippen, "Verbinden". Mit dem Fingernagel oder einem
    Stift trifft man die Tasten am besten. Es geht nur WLAN mit 2,4 GHz.
-   Mit dem Handy: "Mit dem Handy einrichten" antippen, QR-Code scannen (oder mit
+   Per Smartphone: "Ueber Smartphone einrichten" antippen, QR-Code scannen (oder mit
    dem WLAN "Desk-Buddy" verbinden), dort WLAN auswaehlen.
+   Ohne WLAN: oben rechts "Ueberspringen" antippen. Dann gibt es nur die Augen,
+   keine Uhrzeit, kein Wetter und keine Nachrichten. WLAN spaeter ueber das
+   Zahnrad auf der Uhr einrichten.
 
 EINSTELLUNGEN
    Gesicht antippen, dann auf der Uhr das kleine Zahnrad oben rechts antippen.
    QR-Code mit dem Handy scannen. Dort gibt es: WLAN, Standby (Gesicht oder Uhr),
    Dark Mode fuer die Uhr, Helligkeit, Nachtruhe und Bild drehen.
    Nach dem Speichern startet das Geraet neu.
-   Zahnrad nicht erreichbar: beim Einstecken den Finger auf dem Display lassen.
+   Zahnrad nicht erreichbar: beim Einstecken den Finger auf dem Display lassen,
+   bis "Startoptionen" erscheint, dann loslassen.
+
+ZURUECKSETZEN (WLAN, Einstellungen und ntfy-Kanal werden geloescht)
+   Am Handy: Einstellungen oeffnen, "Auf Werkseinstellungen zuruecksetzen", bestaetigen.
+   Ohne Handy: beim Einstecken den Finger auf dem Display lassen und 10 Sekunden
+   halten, bis der Balken voll ist.
+   Danach wie beim ersten Mal einrichten. Der ntfy-Kanal ist dann neu und muss in
+   der App neu abonniert werden.
 
 NACHRICHTEN SCHICKEN
    Jedes Geraet denkt sich beim ersten Start einen eigenen geheimen Kanalnamen aus.
-   Er steht am Handy unter Einstellungen ganz unten ("ntfy-Kanal"). Kopieren, in der
+   Er steht am Handy unter Einstellungen ganz unten ("ntfy-Thema"). Kopieren, in der
    App "ntfy" als Thema abonnieren, dort Nachrichten senden.
    Den Namen nur Leuten geben, die auch schreiben duerfen. Nichts Privates schicken.
 
@@ -43,11 +54,11 @@ UPDATES UEBER GITHUB
      3. Auf GitHub ein Release mit dem Tag v1.1.0 anlegen und daraus die Datei
         desk-buddy.ino.bin anhaengen (nicht die mit "bootloader", "partitions"
         oder "merged" im Namen).
-     4. Am Geraet: Zahnrad, Code scannen, "Nach Update suchen".
+     4. Am Geraet: Zahnrad, Code scannen, "Nach Updates suchen".
    Einstellungen und WLAN bleiben erhalten. Laeuft die neue Version nicht, startet
    beim naechsten Neustart wieder die alte.
 
 WENN ETWAS NICHT PASST
-   Bild steht auf dem Kopf:      in den Einstellungen "Bild auf den Kopf stellen".
+   Bild steht auf dem Kopf:      in den Einstellungen "Anzeige um 180 Grad drehen".
    Falscher Ort:                 kommt von der Internetadresse. Das ist oft nur die
                                  naechste groessere Stadt.

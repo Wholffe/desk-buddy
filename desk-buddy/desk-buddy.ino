@@ -126,7 +126,7 @@ std::string sanitize(const char* s) {
     else continue;
     count++;
   }
-  return r.find_first_not_of(' ') == std::string::npos ? "(nur Emojis)" : r;
+  return r.find_first_not_of(' ') == std::string::npos ? "(Inhalt nicht darstellbar)" : r;
 }
 
 bool fetchMessages() {
@@ -183,21 +183,35 @@ void loadSettings() {
 }
 int brightness(int percent) { return constrain(percent * 255 / 100, 4, 255); }
 
+// Deletes WiFi credentials, all settings and the ntfy topic (a new one is created at next boot). Firmware stays.
+void factoryReset() {
+  showNotice("Zurücksetzen", "Alle Daten werden gelöscht ...");
+  prefs.clear();
+  WiFi.mode(WIFI_STA); WiFi.disconnect(false, true);   // true: erase stored WiFi credentials
+  esp_wifi_restore();
+  delay(2500);
+  ESP.restart();
+}
+
 // Translates the English texts of the WiFi pages and shows the value next to sliders
 const char PAGE_HEAD[] PROGMEM = R"HTML(<style>
 body{background:#f4f1ea;color:#22262a}button{background:#8a6206}input:not([type=checkbox]){box-sizing:border-box;width:100%}
 input[type=range]{padding:0;height:34px;accent-color:#8a6206}input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin:14px 8px 14px 0}
 label{font-weight:600;display:block;margin-top:18px}input[type=checkbox]+label{display:inline}label output{float:right}
 </style><script>addEventListener('DOMContentLoaded',function(){
-var T={'Save':'Speichern','Back':'Zurück','Refresh':'Neu suchen','Password':'Passwort','Show Password':'Passwort anzeigen','SSID':'WLAN-Name','Saved':'Gespeichert. Das Gerät startet gleich neu.','Saving Credentials':'WLAN gespeichert.','Trying to connect ESP to network.':'Das Gerät verbindet sich jetzt.','If it fails reconnect to AP to try again':'Klappt es nicht, öffnet sich der Desk-Buddy-Hotspot wieder.','Connected':'Verbunden','Not connected':'Nicht verbunden','No networks found. Refresh to scan again.':'Kein WLAN gefunden. Bitte neu suchen.'};
+var T={'Save':'Speichern','Back':'Zurück','Refresh':'Aktualisieren','Password':'Passwort','Show Password':'Passwort anzeigen','SSID':'WLAN-Name','Saved':'Gespeichert. Das Gerät wird neu gestartet.','Saving Credentials':'WLAN-Daten gespeichert.','Trying to connect ESP to network.':'Verbindung wird hergestellt.','If it fails reconnect to AP to try again':'Bei einem Fehler wird der Hotspot Desk-Buddy erneut geöffnet.','Connected':'Verbunden','Not connected':'Nicht verbunden','No networks found. Refresh to scan again.':'Keine Netzwerke gefunden.'};
 var w=document.createTreeWalker(document.body,4),n;while(n=w.nextNode()){var k=n.data.trim();if(T[k])n.data=n.data.replace(k,T[k])}
 document.querySelectorAll('input[type=range]').forEach(function(i){var o=document.createElement('output'),f=function(){o.textContent=i.value+' %'};document.querySelector('label[for='+i.id+']').appendChild(o);i.oninput=f;f()})
 })</script>)HTML";
-const char PAGE_MENU[] PROGMEM = "<form action='/wifi' method='get'><button>WLAN auswählen</button></form><br/>"
+const char PAGE_MENU[] PROGMEM = "<form action='/wifi' method='get'><button>WLAN konfigurieren</button></form><br/>"
                                  "<form action='/param' method='get'><button>Einstellungen</button></form><br/>"
-                                 "<form action='/check-update' method='post'><button>Nach Update suchen</button></form><p>Version " VERSION "</p>";
+                                 "<form action='/check-update' method='post'><button>Nach Updates suchen</button></form><br/>"
+                                 "<form action='/factory-reset' method='post' onsubmit=\"return confirm('Alle Einstellungen, WLAN-Daten und das ntfy-Thema werden gelöscht. Fortfahren?')\">"
+                                 "<button style='background:#a33b2e'>Auf Werkseinstellungen zurücksetzen</button></form><p>Version " VERSION "</p>";
+const char PAGE_RESET[] PROGMEM = "<!DOCTYPE html><html lang='de'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                                  "<body style='font:18px/1.5 verdana,sans-serif;background:#f4f1ea;color:#22262a;padding:24px'><h1>Zurücksetzen</h1><p>Das Gerät wird auf Werkseinstellungen zurückgesetzt und neu gestartet.</p></body></html>";
 const char PAGE_UPDATE_CHECK[] PROGMEM = "<!DOCTYPE html><html lang='de'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-                                         "<body style='font:18px/1.5 verdana,sans-serif;background:#f4f1ea;color:#22262a;padding:24px'><h1>Update</h1><p>Das Gerät sucht jetzt nach einer neuen Version. Schau aufs Display.</p></body></html>";
+                                         "<body style='font:18px/1.5 verdana,sans-serif;background:#f4f1ea;color:#22262a;padding:24px'><h1>Update</h1><p>Die Suche nach Updates wurde gestartet. Der Fortschritt wird auf dem Gerät angezeigt.</p></body></html>";
 
 bool isValidTopic(const char* k) {
   size_t n = strlen(k);
@@ -211,18 +225,18 @@ int toMinutes(const char* t, int fallback) { int h, m; return sscanf(t, "%d:%d",
 // The page that opens on the phone in the setup hotspot
 struct PhonePortal {
   WiFiManager wm;
-  uint32_t savedAt = 0;
+  uint32_t savedAt = 0, resetAt = 0;
   char hotspotPassword[9];   // new every time, contained in the QR code
-  WiFiManagerParameter clock{"clock", "Standby zeigt die Uhr statt des Gesichts", "1", 1, settings.clockStandby ? "type='checkbox' checked" : "type='checkbox'", WFM_LABEL_AFTER};
-  WiFiManagerParameter dark{"dark", "Dark Mode für die Uhr", "1", 1, settings.darkMode ? "type='checkbox' checked" : "type='checkbox'", WFM_LABEL_AFTER};
-  WiFiManagerParameter day{"day", "Helligkeit am Tag", String(settings.brightnessDay).c_str(), 3, "type='range' min='10' max='100'"};
-  WiFiManagerParameter quiet{"quiet", "Nachts schlafen und abdunkeln", "1", 1, settings.nightMode ? "type='checkbox' checked" : "type='checkbox'", WFM_LABEL_AFTER};
-  WiFiManagerParameter from{"from", "Schläft ab", toTimeString(settings.sleepFrom).c_str(), 5, "type='time'"};
-  WiFiManagerParameter until{"until", "Wacht auf um", toTimeString(settings.sleepUntil).c_str(), 5, "type='time'"};
-  WiFiManagerParameter night{"night", "Helligkeit in der Nacht", String(settings.brightnessNight).c_str(), 3, "type='range' min='2' max='100'"};
-  WiFiManagerParameter flip{"flip", "Bild auf den Kopf stellen", "1", 1, settings.flipped ? "type='checkbox' checked" : "type='checkbox'", WFM_LABEL_AFTER};
+  WiFiManagerParameter clock{"clock", "Uhr im Ruhemodus anzeigen", "1", 1, settings.clockStandby ? "type='checkbox' checked" : "type='checkbox'", WFM_LABEL_AFTER};
+  WiFiManagerParameter dark{"dark", "Dunkles Design für die Uhr", "1", 1, settings.darkMode ? "type='checkbox' checked" : "type='checkbox'", WFM_LABEL_AFTER};
+  WiFiManagerParameter day{"day", "Helligkeit (Tag)", String(settings.brightnessDay).c_str(), 3, "type='range' min='10' max='100'"};
+  WiFiManagerParameter quiet{"quiet", "Nachtmodus", "1", 1, settings.nightMode ? "type='checkbox' checked" : "type='checkbox'", WFM_LABEL_AFTER};
+  WiFiManagerParameter from{"from", "Nachtmodus von", toTimeString(settings.sleepFrom).c_str(), 5, "type='time'"};
+  WiFiManagerParameter until{"until", "Nachtmodus bis", toTimeString(settings.sleepUntil).c_str(), 5, "type='time'"};
+  WiFiManagerParameter night{"night", "Helligkeit (Nacht)", String(settings.brightnessNight).c_str(), 3, "type='range' min='2' max='100'"};
+  WiFiManagerParameter flip{"flip", "Anzeige um 180° drehen", "1", 1, settings.flipped ? "type='checkbox' checked" : "type='checkbox'", WFM_LABEL_AFTER};
 
-  WiFiManagerParameter topic{"topic", "ntfy-Kanal für Nachrichten (geheim halten)", ntfyTopic.c_str(), 64, "type='text' autocapitalize='none' autocorrect='off' spellcheck='false' pattern='[A-Za-z0-9_\\-]{8,64}'"};
+  WiFiManagerParameter topic{"topic", "ntfy-Thema (vertraulich)", ntfyTopic.c_str(), 64, "type='text' autocapitalize='none' autocorrect='off' spellcheck='false' pattern='[A-Za-z0-9_\\-]{8,64}'"};
 
   PhonePortal() {
     snprintf(hotspotPassword, sizeof hotspotPassword, "%08lu", (unsigned long)(esp_random() % 100000000));
@@ -235,12 +249,16 @@ struct PhonePortal {
     wm.setMenu(menu);
     wm.setWebServerCallback([this]() {
       // The library accepts any firmware at /update and /u. First registration wins: blocked here.
-      wm.server->on("/update", HTTP_ANY, [this]() { wm.server->send(403, "text/plain", "gesperrt"); });
-      wm.server->on("/u", HTTP_ANY, [this]() { wm.server->send(403, "text/plain", "gesperrt"); });
+      wm.server->on("/update", HTTP_ANY, [this]() { wm.server->send(403, "text/plain", "Zugriff verweigert"); });
+      wm.server->on("/u", HTTP_ANY, [this]() { wm.server->send(403, "text/plain", "Zugriff verweigert"); });
       wm.server->on("/check-update", HTTP_POST, [this]() {
         wm.server->send(200, "text/html", PAGE_UPDATE_CHECK);
         prefs.putBool("update", true);   // the check runs after the restart, when all memory is free
         savedAt = millis() | 1;
+      });
+      wm.server->on("/factory-reset", HTTP_POST, [this]() {
+        wm.server->send(200, "text/html", PAGE_RESET);
+        resetAt = millis() | 1;   // reset after the response page has reached the phone
       });
     });
     wm.setSaveParamsCallback([this]() { apply(); });
@@ -268,18 +286,37 @@ struct PhonePortal {
     wm.startConfigPortal(SETUP_HOTSPOT, hotspotPassword);
     quickwifi::drawPhoneHint(tft, SETUP_HOTSPOT, hotspotPassword, tapToCancel);
     while (millis() - t0 < 300000UL) {
-      if (wm.process()) break;                                    // connected to new WiFi
+      if (resetAt && millis() - resetAt > 2000) { wm.stopConfigPortal(); factoryReset(); }
+      if (wm.process()) { prefs.remove("offline"); break; }       // connected to new WiFi: leave offline mode
       if (savedAt && millis() - savedAt > 3000) break;            // response page has reached the phone
       if (tapToCancel && tft.getTouch(&x, &y)) break;
       delay(5);
     }
-    showNotice("Einen Moment", "Das Gerät startet neu ...");
+    showNotice("Neustart", "Gerät wird neu gestartet ...");
     delay(1000);
     ESP.restart();
   }
 };
 
 void openSettings(bool tapToCancel) { esp_ota_mark_app_valid_cancel_rollback(); netPaused = true; (new PhonePortal)->run(tapToCancel); }
+
+// Finger on the screen at power-on: release = settings, hold 10 s = factory reset (works without a phone)
+void bootTouchCheck() {
+  int32_t x, y;
+  if (!tft.getTouch(&x, &y)) return;
+  showNotice("Startoptionen", "Loslassen: Einstellungen", "10 s halten: Zurücksetzen");
+  tft.drawRect(30, 190, 260, 16, lgfx::rgb888_t(C_GRAY));
+  const uint32_t HOLD_MS = 10000;
+  uint32_t t0 = millis(), lastSeen = t0;
+  while (millis() - lastSeen < 300) {   // short dropouts of the resistive touch don't count as release
+    if (tft.getTouch(&x, &y)) lastSeen = millis();
+    uint32_t held = lastSeen - t0;
+    if (held >= HOLD_MS) factoryReset();
+    tft.fillRect(32, 192, (int)(256 * held / HOLD_MS), 12, lgfx::rgb888_t(C_GOLD));
+    delay(20);
+  }
+  openSettings(false);
+}
 
 // Waits for a new press. false: nothing happened for three minutes
 bool waitForTap(int32_t& x, int32_t& y) {
@@ -291,7 +328,7 @@ bool waitForTap(int32_t& x, int32_t& y) {
 }
 
 bool connectTo(const String& ssid, const char* password) {
-  showNotice("Verbinde ...", sanitize(ssid.c_str()).c_str());
+  showNotice("Verbinden", sanitize(ssid.c_str()).c_str());
   WiFi.disconnect(); delay(100);
   WiFi.begin(ssid.c_str(), *password ? password : nullptr);
   for (uint32_t t0 = millis(); millis() - t0 < 15000; delay(50)) if (WiFi.status() == WL_CONNECTED) return true;
@@ -299,12 +336,14 @@ bool connectTo(const String& ssid, const char* password) {
   return false;
 }
 
+bool hasStoredWifi() { wifi_config_t c = {}; esp_wifi_get_config(WIFI_IF_STA, &c); return c.sta.ssid[0]; }
+
 // Suggests the strongest WiFi and only asks for the password
 void quickSetup() {
   struct Network { String ssid; bool open; };
   std::vector<Network> networks; size_t idx = 0; int32_t x, y;
   auto scan = [&]() {
-    showNotice("Hallo!", "Suche dein WLAN ...");
+    showNotice("WLAN-Einrichtung", "Netzwerke werden gesucht ...");
     WiFi.disconnect(); networks.clear(); idx = 0;
     int n = WiFi.scanNetworks();   // strongest first
     for (int i = 0; i < n && networks.size() < 12; i++) {
@@ -319,6 +358,7 @@ void quickSetup() {
     quickwifi::drawSuggestion(tft, networks.empty() ? "" : sanitize(networks[idx].ssid.c_str()));
     if (!waitForTap(x, y)) ESP.restart();   // maybe the old router is back by now
     auto choice = quickwifi::suggestionChoice(x, y, !networks.empty());
+    if (choice == quickwifi::SKIP) { prefs.putBool("offline", true); return; }   // stays offline until WiFi is set up via the gear
     if (choice == quickwifi::PHONE) openSettings(false);
     if (choice == quickwifi::OTHER) { if (++idx >= networks.size()) scan(); }
     if (choice != quickwifi::YES) continue;
@@ -332,18 +372,18 @@ void quickSetup() {
       if (r != quickwifi::Keyboard::DONE) continue;
       if (kb.text.size() < 8) { kb.error = "Mindestens 8 Zeichen"; kb.drawHeader(tft); continue; }
       if (connectTo(networks[idx].ssid, kb.text.c_str())) return;
-      kb.error = "Hat nicht geklappt"; kb.draw(tft);
+      kb.error = "Verbindung fehlgeschlagen"; kb.draw(tft);
     }
   }
 }
 
 void connectWifi() {
   int32_t x, y;
-  showNotice("Hallo!", "Verbinde mit dem WLAN ...");
   WiFi.mode(WIFI_STA);
+  if (prefs.getBool("offline", false)) { WiFi.setAutoReconnect(false); return; }   // offline mode: no connection attempt at all
+  showNotice("", "Verbindung wird hergestellt ...");
   WiFi.setAutoReconnect(true);
-  wifi_config_t c = {}; esp_wifi_get_config(WIFI_IF_STA, &c);
-  if (c.sta.ssid[0]) {   // already set up once
+  if (hasStoredWifi()) {   // already set up once
     WiFi.begin();
     for (uint32_t t0 = millis(); millis() - t0 < 25000; delay(50)) {
       if (tft.getTouch(&x, &y)) openSettings(false);   // finger on the screen at power-on: settings
@@ -367,27 +407,27 @@ bool isNewer(const char* candidate, const char* current) {   // compares 1.10.2 
 }
 
 void checkForUpdate() {
-  if (strstr(GITHUB_REPO, "DEIN-NAME")) { showNotice("Update", "Im Code ist noch kein", "GitHub-Projekt eingetragen."); delay(5000); return; }
-  showNotice("Update", "Suche nach neuer Version ...", "Installiert: " VERSION);
+  if (strstr(GITHUB_REPO, "DEIN-NAME")) { showNotice("Update", "Kein Update-Server konfiguriert"); delay(5000); return; }
+  showNotice("Update", "Suche nach Updates ...", "Version " VERSION);
   String a, url; JsonDocument d;
   if (!httpGet(String("https://api.github.com/repos/") + GITHUB_REPO + "/releases/latest", a) || deserializeJson(d, a)) {
-    showNotice("Update", "GitHub ist nicht erreichbar oder", "es gibt noch kein Release."); delay(5000); return;
+    showNotice("Update", "Update-Prüfung fehlgeschlagen"); delay(5000); return;
   }
   String latest = d["tag_name"] | "";
-  if (!isNewer(latest.c_str(), VERSION)) { showNotice("Alles aktuell", "Installiert: " VERSION); delay(4000); return; }
+  if (!isNewer(latest.c_str(), VERSION)) { showNotice("Update", "Software ist aktuell", "Version " VERSION); delay(4000); return; }
   for (JsonObject asset : d["assets"].as<JsonArray>())
     if (String(asset["name"] | "").endsWith(".ino.bin")) url = asset["browser_download_url"] | "";
-  if (url.isEmpty()) { showNotice("Update", "Im Release fehlt die Datei", "desk-buddy.ino.bin"); delay(5000); return; }
+  if (url.isEmpty()) { showNotice("Update", "Update-Datei nicht gefunden"); delay(5000); return; }
   a = String(); d.clear();
 
-  showNotice("Update wird geladen", ("Version " + latest).c_str(), "Bitte nicht ausstecken.");
+  showNotice("Update", ("Version " + latest + " wird installiert").c_str(), "Gerät nicht ausschalten");
   tft.drawRect(30, 190, 260, 16, lgfx::rgb888_t(C_GRAY));
   WiFiClientSecure secure; secure.useBuiltinCACertBundle();
   httpUpdate.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
   httpUpdate.rebootOnUpdate(false);
   httpUpdate.onProgress([](int done, int total) { if (total > 0) tft.fillRect(32, 192, (int)(256LL * done / total), 12, lgfx::rgb888_t(C_GOLD)); });
-  if (httpUpdate.update(secure, url) == HTTP_UPDATE_OK) { showNotice("Fertig", "Das Gerät startet neu ..."); delay(1500); ESP.restart(); }
-  showNotice("Hat nicht geklappt", httpUpdate.getLastErrorString().c_str(), "Die alte Version läuft weiter."); delay(6000);
+  if (httpUpdate.update(secure, url) == HTTP_UPDATE_OK) { showNotice("Update installiert", "Gerät wird neu gestartet ..."); delay(1500); ESP.restart(); }
+  showNotice("Update fehlgeschlagen", httpUpdate.getLastErrorString().c_str(), "Bisherige Version bleibt aktiv"); delay(6000);
 }
 
 View standbyView() { return settings.clockStandby ? INFO : EYES; }
@@ -400,6 +440,7 @@ void setup() {
   tft.init(); tft.setRotation(settings.flipped ? 3 : 1); tft.setBrightness(brightness(settings.brightnessDay));
   stripSprite.setColorDepth(16);
   if (!stripSprite.createSprite(SCREEN_W, STRIP_H)) Serial.println("Not enough memory for the frame strip");
+  bootTouchCheck();
   connectWifi();
   state.dark = settings.darkMode; state.view = standbyView();
   configTime(0, 0, "de.pool.ntp.org", "time.google.com");
@@ -466,6 +507,9 @@ void loop() {
   if (infoPending && t >= startledUntil) { infoPending = false; show(inbox.empty() ? INFO : MESSAGE); }
   if (state.view != MESSAGE && state.view != standbyView() && !hurt && t >= startledUntil && t >= happyUntil && millis() - viewSince > INFO_MS) show(standbyView());   // not t: viewSince may be newer than t
 
+  static uint32_t lastOnline = 0;   // icon only after 5 s without WiFi, so short dropouts don't flicker
+  if (WiFi.status() == WL_CONNECTED) lastOnline = t;
+  state.offline = t - lastOnline > 5000;
   state.unread = hurt ? 0 : inbox.size();
   state.message = inbox.empty() ? "" : inbox[0];
   state.mood = t < startledUntil ? M_STARTLED : hurt ? M_HURT : t < happyUntil ? M_HEALED : isNight ? M_SLEEP : state.unread ? M_MAIL
