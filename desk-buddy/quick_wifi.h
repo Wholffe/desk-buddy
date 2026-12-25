@@ -31,7 +31,7 @@ inline void drawSuggestion(lgfx::LovyanGFX& g, const std::string& ssid) {
   g.drawString(fitText(g, ssid.empty() ? "Ist der Router an?" : ssid, 296).c_str(), 160, 72);
   if (!ssid.empty()) button(g, 20, 96, 280, 44, "Ja, Passwort eingeben", C_GOLD, 0x16171A);
   button(g, 20, 146, 280, 40, ssid.empty() ? "Neu suchen" : "Anderes WLAN zeigen", KEY_ALT, C_LIGHT);
-  button(g, 20, 192, 280, 40, "Lieber am Handy einrichten", KEY, C_LIGHT);
+  button(g, 20, 192, 280, 40, "Mit dem Handy einrichten", KEY, C_LIGHT);
 }
 inline Choice suggestionChoice(int, int y, bool found) {
   if (y >= 190) return PHONE;
@@ -109,11 +109,11 @@ class Keyboard {
 // ---------- Hint with QR code for setup on the phone ----------
 inline void drawPhoneHint(lgfx::LovyanGFX& g, const char* hotspot, const char* password, bool cancelable) {
   g.fillScreen(lgfx::rgb888_t(C_BG)); g.setTextDatum(textdatum_t::baseline_center);
-  g.setFont(&FontMedium); g.setTextColor(lgfx::rgb888_t(C_GOLD)); g.drawString("Weiter am Handy", 160, 34);
+  g.setFont(&FontMedium); g.setTextColor(lgfx::rgb888_t(C_GOLD)); g.drawString("Einstellungen", 160, 34);
   g.fillRoundRect(14, 56, 132, 132, 6, 0xFFFFFFu);
   g.qrcode((std::string("WIFI:T:WPA;S:") + hotspot + ";P:" + password + ";;").c_str(), 20, 62, 120, 2);
   g.setTextDatum(textdatum_t::baseline_left); g.setFont(&FontSmall);
-  const char* lines[] = {"Code scannen oder", "WLAN:", hotspot, "Passwort:", password, "Dann: 192.168.4.1"};
+  const char* lines[] = {"QR-Code scannen", "oder WLAN:", hotspot, "Passwort:", password, "IP: 192.168.4.1"};
   const int y[] = {70, 94, 114, 138, 158, 184};
   for (int i = 0; i < 6; i++) { g.setTextColor(lgfx::rgb888_t(i == 2 || i == 4 ? C_GOLD : C_LIGHT)); g.drawString(lines[i], 158, y[i]); }
   g.setTextDatum(textdatum_t::baseline_center); g.setTextColor(lgfx::rgb888_t(C_GRAY));

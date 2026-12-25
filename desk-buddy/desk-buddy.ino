@@ -28,8 +28,8 @@
 
 // ---------- Things you may change ----------
 #define VERSION "1.0.0"                                 // bump before every new release
-const char* GITHUB_REPO = "DEIN-NAME/DEIN-PROJEKT";     // the device fetches updates from here (must be public)
-const char* SETUP_HOTSPOT = "Augen-Setup";              // name of the setup hotspot
+const char* GITHUB_REPO = "Wholffe/desk-buddy";         // the device fetches updates from here (must be public)
+const char* SETUP_HOTSPOT = "Desk-Buddy";               // name of the setup hotspot
 const uint32_t INFO_MS = 7000;                          // afterwards it returns to standby
 const uint32_t MESSAGES_EVERY_MS = 15000, WEATHER_EVERY_MS = 15 * 60000UL;
 // -------------------------------------------
@@ -88,13 +88,19 @@ bool fetchWeather() {
   int c = d["current"]["weather_code"], deg = lroundf(d["current"]["temperature_2m"].as<float>());
   bool day = d["current"]["is_day"].as<int>() == 1;
   Weather w; const char* t;
-  if (c <= 1)                              { w = W_SUN;    t = day ? "Sonnig" : "Klarer Himmel"; }
-  else if (c <= 3)                         { w = W_CLOUDS; t = "Bewölkt"; }
+  // WMO weather codes, see open-meteo.com/en/docs
+  if (c == 0)                              { w = W_SUN;    t = day ? "Sonnig" : "Klar"; }
+  else if (c == 1)                         { w = W_SUN;    t = day ? "Überwiegend sonnig" : "Überwiegend klar"; }
+  else if (c == 2)                         { w = W_CLOUDS; t = "Leicht bewölkt"; }
+  else if (c == 3)                         { w = W_CLOUDS; t = "Bedeckt"; }
   else if (c <= 48)                        { w = W_CLOUDS; t = "Nebel"; }
-  else if ((c >= 71 && c <= 77) || c == 85 || c == 86) { w = W_FROST; t = "Schnee"; }
+  else if (c >= 51 && c <= 55)             { w = W_RAIN;   t = "Nieselregen"; }
+  else if (c == 56 || c == 57 || c == 66 || c == 67)   { w = W_RAIN; t = "Eisregen"; }
+  else if (c >= 71 && c <= 77)             { w = W_FROST;  t = "Schnee"; }
+  else if (c == 85 || c == 86)             { w = W_FROST;  t = "Schneeschauer"; }
+  else if (c >= 80 && c <= 82)             { w = W_RAIN;   t = "Regenschauer"; }
   else if (c >= 95)                        { w = W_RAIN;   t = "Gewitter"; }
-  else if (c == 56 || c == 57 || c == 66 || c == 67)   { w = W_RAIN; t = "Glatteis möglich"; }
-  else                                     { w = W_RAIN;   t = "Regen, Jacke mitnehmen"; }
+  else                                     { w = W_RAIN;   t = "Regen"; }
   Lock l;
   net.weather = w; net.moon = !day; net.degrees = deg; net.text = t;
   net.offset = d["utc_offset_seconds"] | net.offset; net.hasOffset = true;
@@ -169,7 +175,7 @@ void loadSettings() {
   settings.clockStandby = prefs.getBool("uhr", settings.clockStandby); settings.darkMode = prefs.getBool("dunkel", settings.darkMode);
   ntfyTopic = prefs.getString("kanal", "");
   if (ntfyTopic.isEmpty()) {
-    ntfyTopic = "augen-";
+    ntfyTopic = "deskbuddy-";   // only for new devices, existing ones keep their stored topic
     for (int i = 0; i < 20; i++) ntfyTopic += "abcdefghjkmnpqrstuvwxyz23456789"[esp_random() % 31];
     prefs.putString("kanal", ntfyTopic);
   }
@@ -183,7 +189,7 @@ body{background:#f4f1ea;color:#22262a}button{background:#8a6206}input:not([type=
 input[type=range]{padding:0;height:34px;accent-color:#8a6206}input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin:14px 8px 14px 0}
 label{font-weight:600;display:block;margin-top:18px}input[type=checkbox]+label{display:inline}label output{float:right}
 </style><script>addEventListener('DOMContentLoaded',function(){
-var T={'Save':'Speichern','Back':'Zurück','Refresh':'Neu suchen','Password':'Passwort','Show Password':'Passwort anzeigen','SSID':'WLAN-Name','Saved':'Gespeichert. Das Gerät startet gleich neu.','Saving Credentials':'WLAN gespeichert.','Trying to connect ESP to network.':'Das Gerät verbindet sich jetzt.','If it fails reconnect to AP to try again':'Klappt es nicht, öffnet sich Augen-Setup wieder.','Connected':'Verbunden','Not connected':'Nicht verbunden','No networks found. Refresh to scan again.':'Kein WLAN gefunden. Bitte neu suchen.'};
+var T={'Save':'Speichern','Back':'Zurück','Refresh':'Neu suchen','Password':'Passwort','Show Password':'Passwort anzeigen','SSID':'WLAN-Name','Saved':'Gespeichert. Das Gerät startet gleich neu.','Saving Credentials':'WLAN gespeichert.','Trying to connect ESP to network.':'Das Gerät verbindet sich jetzt.','If it fails reconnect to AP to try again':'Klappt es nicht, öffnet sich der Desk-Buddy-Hotspot wieder.','Connected':'Verbunden','Not connected':'Nicht verbunden','No networks found. Refresh to scan again.':'Kein WLAN gefunden. Bitte neu suchen.'};
 var w=document.createTreeWalker(document.body,4),n;while(n=w.nextNode()){var k=n.data.trim();if(T[k])n.data=n.data.replace(k,T[k])}
 document.querySelectorAll('input[type=range]').forEach(function(i){var o=document.createElement('output'),f=function(){o.textContent=i.value+' %'};document.querySelector('label[for='+i.id+']').appendChild(o);i.oninput=f;f()})
 })</script>)HTML";
@@ -202,7 +208,7 @@ bool isValidTopic(const char* k) {
 String toTimeString(int m) { char b[8]; snprintf(b, sizeof b, "%02d:%02d", m / 60 % 24, m % 60); return b; }
 int toMinutes(const char* t, int fallback) { int h, m; return sscanf(t, "%d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60 ? h * 60 + m : fallback; }
 
-// The page that opens on the phone in the "Augen-Setup" hotspot
+// The page that opens on the phone in the setup hotspot
 struct PhonePortal {
   WiFiManager wm;
   uint32_t savedAt = 0;

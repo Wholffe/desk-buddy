@@ -17,7 +17,8 @@ WLAN EINRICHTEN (einmal, auch bei deinem Kumpel)
    Das Geraet sucht selbst und schlaegt das staerkste WLAN vor. "Ja" antippen,
    Passwort auf dem Display tippen, "Verbinden". Mit dem Fingernagel oder einem
    Stift trifft man die Tasten am besten. Es geht nur WLAN mit 2,4 GHz.
-   Lieber am Handy: Knopf antippen, QR-Code scannen, dort WLAN auswaehlen.
+   Mit dem Handy: "Mit dem Handy einrichten" antippen, QR-Code scannen (oder mit
+   dem WLAN "Desk-Buddy" verbinden), dort WLAN auswaehlen.
 
 EINSTELLUNGEN
    Gesicht antippen, dann auf der Uhr das kleine Zahnrad oben rechts antippen.
@@ -33,9 +34,9 @@ NACHRICHTEN SCHICKEN
    Den Namen nur Leuten geben, die auch schreiben duerfen. Nichts Privates schicken.
 
 UPDATES UEBER GITHUB
-   Einmal: Oeffentliches Projekt auf GitHub anlegen und in desk-buddy.ino bei
-   GITHUB_REPO eintragen, zum Beispiel "maxmuster/desk-buddy". Das muss passieren,
-   bevor du das Geraet verschenkst. Zwei-Faktor-Anmeldung bei GitHub einschalten.
+   Das Geraet holt Updates von github.com/Wholffe/desk-buddy (GITHUB_REPO in
+   desk-buddy.ino). Das Projekt muss oeffentlich bleiben und darf nicht umbenannt
+   oder geloescht werden. Zwei-Faktor-Anmeldung bei GitHub einschalten.
    Neue Version:
      1. VERSION in desk-buddy.ino erhoehen, zum Beispiel auf "1.1.0".
      2. Sketch > Kompilierte Binaerdatei exportieren.
