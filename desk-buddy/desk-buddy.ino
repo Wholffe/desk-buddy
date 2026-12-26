@@ -39,6 +39,7 @@ struct Settings {
   int brightnessDay = 70, brightnessNight = 8;   // percent
   bool clockStandby = false, darkMode = true;    // standby: face or clock; clock in dark mode
   bool nightMode = true, flipped = false;
+  bool messagesEnabled = false;                  // receive ntfy messages
   int sleepFrom = 23 * 60, sleepUntil = 7 * 60;  // minutes since midnight
 } settings;
 
@@ -155,7 +156,7 @@ void netTask(void*) {
     if (!netPaused && WiFi.status() == WL_CONNECTED) {
       if (!haveLocation && due(nextLocation)) { haveLocation = fetchLocation(); nextLocation = millis() + 30000; }
       if (haveLocation && due(nextWeather)) nextWeather = millis() + (fetchWeather() ? WEATHER_EVERY_MS : 60000);
-      if (due(nextMessages)) nextMessages = millis() + (fetchMessages() ? MESSAGES_EVERY_MS : 60000);
+      if (settings.messagesEnabled && due(nextMessages)) nextMessages = millis() + (fetchMessages() ? MESSAGES_EVERY_MS : 60000);
     }
     vTaskDelay(pdMS_TO_TICKS(200));
   }
@@ -180,6 +181,7 @@ void loadSettings() {
     prefs.putString("kanal", ntfyTopic);
   }
   settings.sleepFrom = prefs.getInt("von", settings.sleepFrom); settings.sleepUntil = prefs.getInt("bis", settings.sleepUntil);
+  settings.messagesEnabled = prefs.getBool("ntfy", settings.messagesEnabled);
 }
 int brightness(int percent) { return constrain(percent * 255 / 100, 4, 255); }
 
@@ -199,17 +201,28 @@ body{background:#f4f1ea;color:#22262a}button{background:#8a6206}input:not([type=
 input[type=range]{padding:0;height:34px;accent-color:#8a6206}input[type=checkbox]{width:24px;height:24px;vertical-align:middle;margin:14px 8px 14px 0}
 label{font-weight:600;display:block;margin-top:18px}input[type=checkbox]+label{display:inline}label output{float:right}
 </style><script>addEventListener('DOMContentLoaded',function(){
-var T={'Save':'Speichern','Back':'Zurück','Refresh':'Aktualisieren','Password':'Passwort','Show Password':'Passwort anzeigen','SSID':'WLAN-Name','Saved':'Gespeichert. Das Gerät wird neu gestartet.','Saving Credentials':'WLAN-Daten gespeichert.','Trying to connect ESP to network.':'Verbindung wird hergestellt.','If it fails reconnect to AP to try again':'Bei einem Fehler wird der Hotspot Desk-Buddy erneut geöffnet.','Connected':'Verbunden','Not connected':'Nicht verbunden','No networks found. Refresh to scan again.':'Keine Netzwerke gefunden.'};
-var w=document.createTreeWalker(document.body,4),n;while(n=w.nextNode()){var k=n.data.trim();if(T[k])n.data=n.data.replace(k,T[k])}
+var T={'Save':'Speichern','Back':'Zurück','Refresh':'Aktualisieren','Password':'Passwort','Show Password':'Passwort anzeigen','SSID':'WLAN-Name','Saved':'Gespeichert.','Saving Credentials':'WLAN-Daten gespeichert.','Trying to connect ESP to network.':'Verbindung wird hergestellt.','If it fails reconnect to AP to try again':'Bei einem Fehler wird der Hotspot Desk-Buddy erneut geöffnet.','Connected':'Verbunden','Not connected':'Nicht verbunden','No networks found. Refresh to scan again.':'Keine Netzwerke gefunden.'};
+var w=document.createTreeWalker(document.body,4),n;while(n=w.nextNode()){var k=n.data.trim();if(k=='Saved')setTimeout(function(){location.href='/'},1200);if(T[k])n.data=n.data.replace(k,T[k])}
 document.querySelectorAll('input[type=range]').forEach(function(i){var o=document.createElement('output'),f=function(){o.textContent=i.value+' %'};document.querySelector('label[for='+i.id+']').appendChild(o);i.oninput=f;f()})
 })</script>)HTML";
-const char PAGE_MENU[] PROGMEM = "<form action='/wifi' method='get'><button>WLAN konfigurieren</button></form><br/>"
-                                 "<form action='/param' method='get'><button>Einstellungen</button></form><br/>"
-                                 "<form action='/check-update' method='post'><button>Nach Updates suchen</button></form><br/>"
-                                 "<form action='/factory-reset' method='post' onsubmit=\"return confirm('Alle Einstellungen, WLAN-Daten und das ntfy-Thema werden gelöscht. Fortfahren?')\">"
-                                 "<button style='background:#a33b2e'>Auf Werkseinstellungen zurücksetzen</button></form><p>Version " VERSION "</p>";
+#define MENU_ITEMS "<form action='/wifi' method='get'><button>WLAN konfigurieren</button></form><br/>" \
+                   "<form action='/param' method='get'><button>Einstellungen</button></form><br/>" \
+                   "<form action='/check-update' method='post'><button>Nach Updates suchen</button></form><br/>" \
+                   "<form action='/factory-reset' method='post' onsubmit=\"return confirm('Alle Einstellungen, WLAN-Daten und das ntfy-Thema werden gelöscht. Fortfahren?')\">" \
+                   "<button style='background:#a33b2e'>Auf Werkseinstellungen zurücksetzen</button></form><p>Version " VERSION "</p>"
+const char PAGE_MENU[] PROGMEM = MENU_ITEMS;
+// Shown once settings were saved: notice and the restart button on top
+const char PAGE_MENU_PENDING[] PROGMEM =
+    "<div style='background:#fff3cd;border:1px solid #d3a21c;border-radius:6px;padding:12px;margin-bottom:14px'>"
+    "<b>Änderungen gespeichert.</b><br/>Sie werden erst nach dem Neustart wirksam.</div>"
+    "<form action='/restart' method='post'><button style='background:#2f7d32'>Übernehmen und neu starten</button></form><hr/><br/>" MENU_ITEMS;
+const char NOTE_SETTINGS[] PROGMEM =
+    "<p style='background:#fff3cd;border:1px solid #d3a21c;border-radius:6px;padding:10px'>"
+    "Änderungen werden nach dem Speichern erst mit <b>Übernehmen und neu starten</b> im Menü wirksam.</p>";
 const char PAGE_RESET[] PROGMEM = "<!DOCTYPE html><html lang='de'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
                                   "<body style='font:18px/1.5 verdana,sans-serif;background:#f4f1ea;color:#22262a;padding:24px'><h1>Zurücksetzen</h1><p>Das Gerät wird auf Werkseinstellungen zurückgesetzt und neu gestartet.</p></body></html>";
+const char PAGE_RESTART[] PROGMEM = "<!DOCTYPE html><html lang='de'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+                                    "<body style='font:18px/1.5 verdana,sans-serif;background:#f4f1ea;color:#22262a;padding:24px'><h1>Neustart</h1><p>Die Einstellungen werden übernommen und das Gerät neu gestartet.</p></body></html>";
 const char PAGE_UPDATE_CHECK[] PROGMEM = "<!DOCTYPE html><html lang='de'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
                                          "<body style='font:18px/1.5 verdana,sans-serif;background:#f4f1ea;color:#22262a;padding:24px'><h1>Update</h1><p>Die Suche nach Updates wurde gestartet. Der Fortschritt wird auf dem Gerät angezeigt.</p></body></html>";
 
@@ -225,8 +238,9 @@ int toMinutes(const char* t, int fallback) { int h, m; return sscanf(t, "%d:%d",
 // The page that opens on the phone in the setup hotspot
 struct PhonePortal {
   WiFiManager wm;
-  uint32_t savedAt = 0, resetAt = 0;
+  uint32_t savedAt = 0, resetAt = 0, activeAt = 0;   // activeAt: last saved change, extends the timeout
   char hotspotPassword[9];   // new every time, contained in the QR code
+  WiFiManagerParameter note{NOTE_SETTINGS};   // plain HTML, no input field
   WiFiManagerParameter clock{"clock", "Uhr im Ruhemodus anzeigen", "1", 1, settings.clockStandby ? "type='checkbox' checked" : "type='checkbox'", WFM_LABEL_AFTER};
   WiFiManagerParameter dark{"dark", "Dunkles Design für die Uhr", "1", 1, settings.darkMode ? "type='checkbox' checked" : "type='checkbox'", WFM_LABEL_AFTER};
   WiFiManagerParameter day{"day", "Helligkeit (Tag)", String(settings.brightnessDay).c_str(), 3, "type='range' min='10' max='100'"};
@@ -236,11 +250,12 @@ struct PhonePortal {
   WiFiManagerParameter night{"night", "Helligkeit (Nacht)", String(settings.brightnessNight).c_str(), 3, "type='range' min='2' max='100'"};
   WiFiManagerParameter flip{"flip", "Anzeige um 180° drehen", "1", 1, settings.flipped ? "type='checkbox' checked" : "type='checkbox'", WFM_LABEL_AFTER};
 
+  WiFiManagerParameter ntfy{"ntfy", "Nachrichten über ntfy empfangen", "1", 1, settings.messagesEnabled ? "type='checkbox' checked" : "type='checkbox'", WFM_LABEL_AFTER};
   WiFiManagerParameter topic{"topic", "ntfy-Thema (vertraulich)", ntfyTopic.c_str(), 64, "type='text' autocapitalize='none' autocorrect='off' spellcheck='false' pattern='[A-Za-z0-9_\\-]{8,64}'"};
 
   PhonePortal() {
     snprintf(hotspotPassword, sizeof hotspotPassword, "%08lu", (unsigned long)(esp_random() % 100000000));
-    for (auto* p : {&clock, &dark, &day, &quiet, &from, &until, &night, &flip, &topic}) wm.addParameter(p);
+    for (auto* p : {&note, &clock, &dark, &day, &quiet, &from, &until, &night, &flip, &ntfy, &topic}) wm.addParameter(p);
     wm.setTitle("Desk Buddy");
     wm.setCustomHeadElement(PAGE_HEAD);
     wm.setCustomMenuHTML(PAGE_MENU);
@@ -255,6 +270,10 @@ struct PhonePortal {
         wm.server->send(200, "text/html", PAGE_UPDATE_CHECK);
         prefs.putBool("update", true);   // the check runs after the restart, when all memory is free
         savedAt = millis() | 1;
+      });
+      wm.server->on("/restart", HTTP_POST, [this]() {
+        wm.server->send(200, "text/html", PAGE_RESTART);
+        savedAt = millis() | 1;   // restart after the response page has reached the phone
       });
       wm.server->on("/factory-reset", HTTP_POST, [this]() {
         wm.server->send(200, "text/html", PAGE_RESET);
@@ -274,18 +293,20 @@ struct PhonePortal {
     prefs.putInt("tag", settings.brightnessDay); prefs.putInt("nacht", settings.brightnessNight);
     prefs.putBool("ruhe", settings.nightMode); prefs.putBool("dreh", settings.flipped);
     prefs.putInt("von", settings.sleepFrom); prefs.putInt("bis", settings.sleepUntil);
+    settings.messagesEnabled = *ntfy.getValue(); prefs.putBool("ntfy", settings.messagesEnabled);
     if (isValidTopic(topic.getValue()) && ntfyTopic != topic.getValue()) { prefs.putString("kanal", topic.getValue()); prefs.putString("letzte", "all"); }
-    savedAt = millis() | 1;
+    activeAt = millis();   // stored now, takes effect with "Übernehmen und neu starten"
+    wm.setCustomMenuHTML(PAGE_MENU_PENDING);
   }
-  // Runs until settings are saved, someone taps the display or time runs out. Then restarts.
+  // Runs until "Übernehmen und neu starten", new WiFi, a tap on the display or 5 min without changes. Then restarts.
   void run(bool tapToCancel) {
-    int32_t x, y; uint32_t t0 = millis();
+    int32_t x, y; activeAt = millis();
     while (tft.getTouch(&x, &y)) delay(20);
     delay(150);
     wm.setConfigPortalBlocking(false);
     wm.startConfigPortal(SETUP_HOTSPOT, hotspotPassword);
     quickwifi::drawPhoneHint(tft, SETUP_HOTSPOT, hotspotPassword, tapToCancel);
-    while (millis() - t0 < 300000UL) {
+    while (millis() - activeAt < 300000UL) {
       if (resetAt && millis() - resetAt > 2000) { wm.stopConfigPortal(); factoryReset(); }
       if (wm.process()) { prefs.remove("offline"); break; }       // connected to new WiFi: leave offline mode
       if (savedAt && millis() - savedAt > 3000) break;            // response page has reached the phone
@@ -470,8 +491,8 @@ void onTap(uint32_t t, int x, int y) {
     memset(taps, 0, sizeof taps); show(EYES); return;
   }
   if (t < startledUntil || t < happyUntil) return;
-  if (state.view == MESSAGE) { if (!inbox.empty()) inbox.erase(inbox.begin()); show(inbox.empty() ? standbyView() : MESSAGE); }
-  else if (!inbox.empty()) show(MESSAGE);
+  if (state.view == MESSAGE) return;   // closing a message needs a long press, see loop()
+  if (!inbox.empty()) show(MESSAGE);
   else if (state.view == INFO) show(EYES);
   else { startledUntil = t + 450; infoPending = true; }
 }
@@ -500,9 +521,22 @@ void loop() {
   if (!confirmed && t > 10000 && WiFi.status() == WL_CONNECTED) { confirmed = true; esp_ota_mark_app_valid_cancel_rollback(); }
   if (t - lastClock > 500 || !lastClock) { lastClock = t; updateClock(); }
 
+  static uint32_t pressStart = 0; static bool holdArmed = false;
   int32_t x, y;   // measure twice on press, the second reading is more accurate
-  if (tft.getTouch(&x, &y)) { if (!wasPressed) { wasPressed = true; delay(12); tft.getTouch(&x, &y); onTap(t, x, y); } lastContact = t; }
-  else if (t - lastContact > 70) wasPressed = false;   // debounce
+  if (tft.getTouch(&x, &y)) {
+    if (!wasPressed) { wasPressed = true; pressStart = t; holdArmed = state.view == MESSAGE; delay(12); tft.getTouch(&x, &y); onTap(t, x, y); }
+    lastContact = t;
+  } else if (t - lastContact > 70) { wasPressed = false; holdArmed = false; }   // debounce
+
+  // A message only closes after holding for 1 s, so a stray tap doesn't dismiss it.
+  // Only presses that started on the message count, not the one that opened it.
+  const uint32_t HOLD_MS = 1000;
+  state.holdProgress = 0;
+  if (holdArmed && state.view == MESSAGE) {
+    uint32_t held = t - pressStart;
+    if (held >= HOLD_MS) { holdArmed = false; if (!inbox.empty()) inbox.erase(inbox.begin()); show(inbox.empty() ? standbyView() : MESSAGE); }
+    else state.holdProgress = held * 100 / HOLD_MS;
+  }
 
   if (infoPending && t >= startledUntil) { infoPending = false; show(inbox.empty() ? INFO : MESSAGE); }
   if (state.view != MESSAGE && state.view != standbyView() && !hurt && t >= startledUntil && t >= happyUntil && millis() - viewSince > INFO_MS) show(standbyView());   // not t: viewSince may be newer than t

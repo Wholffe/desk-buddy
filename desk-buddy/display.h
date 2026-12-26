@@ -20,6 +20,7 @@ struct State {
   bool dark = true;           // clock light on dark or dark on light
   int unread = 0;             // unread messages
   bool offline = false;       // no WiFi: show a crossed-out WiFi icon
+  int holdProgress = 0;       // 0..100 while holding to close a message
 };
 
 constexpr int SCREEN_W = 320, SCREEN_H = 240, STRIP_H = 40;
@@ -262,7 +263,8 @@ class Renderer {
     wrap(g, s.message);
     int n = lines.size(), y = 122 - n * lineH / 2 + lineH * 3 / 4;
     for (int i = 0; i < n; i++) drawText(g, lines[i].c_str(), 160, y + i * lineH - off, lineFont, 0x22262A, textdatum_t::baseline_center);
-    drawText(g, s.unread > 1 ? "Tippen für nächste Nachricht" : "Tippen zum Schließen", 160, 222 - off, &FontSmall, C_GRAY, textdatum_t::baseline_center);
+    if (s.holdProgress > 0) g.fillRoundRect(16, 200 - off, 288 * s.holdProgress / 100, 5, 2, C_GOLD);
+    drawText(g, s.unread > 1 ? "Gedrückt halten: Weiter" : "Gedrückt halten: Schließen", 160, 222 - off, &FontSmall, C_GRAY, textdatum_t::baseline_center);
   }
 
  public:

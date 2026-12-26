@@ -27,7 +27,8 @@ EINSTELLUNGEN
    Gesicht antippen, dann auf der Uhr das kleine Zahnrad oben rechts antippen.
    QR-Code mit dem Handy scannen. Dort gibt es: WLAN, Standby (Gesicht oder Uhr),
    Dark Mode fuer die Uhr, Helligkeit, Nachtruhe und Bild drehen.
-   Nach dem Speichern startet das Geraet neu.
+   "Speichern" merkt sich die Aenderungen. Erst "Uebernehmen und neu starten" im
+   Menue startet das Geraet neu und aktiviert sie. Neues WLAN startet sofort neu.
    Zahnrad nicht erreichbar: beim Einstecken den Finger auf dem Display lassen,
    bis "Startoptionen" erscheint, dann loslassen.
 
@@ -39,10 +40,12 @@ ZURUECKSETZEN (WLAN, Einstellungen und ntfy-Kanal werden geloescht)
    der App neu abonniert werden.
 
 NACHRICHTEN SCHICKEN
+   Ab Werk aus. Einschalten: Einstellungen, "Nachrichten ueber ntfy empfangen".
    Jedes Geraet denkt sich beim ersten Start einen eigenen geheimen Kanalnamen aus.
    Er steht am Handy unter Einstellungen ganz unten ("ntfy-Thema"). Kopieren, in der
    App "ntfy" als Thema abonnieren, dort Nachrichten senden.
    Den Namen nur Leuten geben, die auch schreiben duerfen. Nichts Privates schicken.
+   Am Geraet: Nachricht 1 Sekunde gedrueckt halten, um sie zu schliessen.
 
 UPDATES UEBER GITHUB
    Das Geraet holt Updates von github.com/Wholffe/desk-buddy (GITHUB_REPO in

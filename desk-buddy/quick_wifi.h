@@ -121,6 +121,6 @@ inline void drawPhoneHint(lgfx::LovyanGFX& g, const char* hotspot, const char* p
   const int y[] = {70, 94, 114, 138, 158, 184};
   for (int i = 0; i < 6; i++) { g.setTextColor(lgfx::rgb888_t(i == 2 || i == 4 ? C_GOLD : C_LIGHT)); g.drawString(lines[i], 158, y[i]); }
   g.setTextDatum(textdatum_t::baseline_center); g.setTextColor(lgfx::rgb888_t(C_GRAY));
-  if (cancelable) g.drawString("Tippen zum Abbrechen", 160, 222);
+  if (cancelable) g.drawString("Tippen zum Beenden", 160, 222);
 }
 }  // namespace quickwifi
